@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AfficheLab Pro – Éditeur d'affiche professionnel</title>
+  <meta name="description" content="Éditeur d'affiches pro : calques, texte, formes, images, OCR, export PNG/PDF/CMJN">
+
+  <!-- Dépendances CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ========== HEADER ========== -->
+    <header>
+      <h1>AfficheLab <span class="version">Pro v2.0</span></h1>
+
+      <div style="flex:1"></div>
+
+      <button id="un" title="Annuler (Ctrl+Z)">↶ Annuler</button>
+      <button id="re" title="Rétablir (Ctrl+Y)">↷ Rétablir</button>
+
+      <button id="z-">−</button>
+      <button id="z+">+</button>
+      <button id="zf">Ajuster</button>
+
+      <button id="sv" title="Projet (.json)">Projet ⬇</button>
+      <button id="ld" title="Ouvrir projet">Projet ⬆</button>
+
+      <select id="dpi" title="Résolution export">
+        <option value="96">96 dpi</option>
+        <option value="150">150 dpi</option>
+        <option value="300" selected>300 dpi</option>
+      </select>
+
+      <button id="xp" title="Exporter PNG">PNG</button>
+      <button id="xf" title="Exporter PDF">PDF</button>
+      <button id="xc" title="Séparations CMJN">CMJN</button>
+    </header>
+
+    <!-- ========== SIDEBAR GAUCHE : Outils / Ajouter / Calques ========== -->
+    <aside>
+      <details open>
+        <summary>🛠 Outils</summary>
+        <div class="toolbar">
+          <button data-tool="select" class="on">Sélection</button>
+          <button data-tool="brush">Pinceau</button>
+        </div>
+        <label>Taille<input type="range" data-br="size" min="1" max="200" value="20"></label>
+        <label>Couleur<input type="color" data-br="color" value="#111111"></label>
+        <label>Opacité<input type="range" data-br="op" min=".05" max="1" step=".05" value="1"></label>
+        <label>Douceur<input type="range" data-br="soft" min="0" max="40" value="0"></label>
+        <label>Gomme<input type="checkbox" data-br="er"></label>
+      </details>
+
+      <details open>
+        <summary>➕ Ajouter</summary>
+        <div class="toolbar">
+          <button data-add="text">Texte</button>
+          <button data-add="rect">Rectangle</button>
+          <button data-add="ellipse">Ellipse</button>
+          <button data-add="triangle">Triangle</button>
+          <button data-add="star">Étoile</button>
+          <button data-add="line">Ligne</button>
+          <button data-add="banner">Bannière</button>
+          <button data-add="brush">Calque peinture</button>
+          <button id="im" title="Insérer une image">Image…</button>
+          <button id="fo" title="Importer une police (.ttf/.otf)">Police…</button>
+          <button data-add="guideV">Repère │</button>
+          <button data-add="guideH">Repère ─</button>
+        </div>
+      </details>
+
+      <details open>
+        <summary>📑 Calques</summary>
+        <div id="ll" class="scrollbar-thin" style="max-height:300px;overflow-y:auto">
+          <small>Aucun calque.</small>
+        </div>
+      </details>
+
+      <input type="file" id="fi" accept="image/*" hidden>
+      <input type="file" id="ff" accept=".ttf,.otf,.woff,.woff2" hidden>
+      <input type="file" id="fj" accept=".json" hidden>
+    </aside>
+
+    <!-- ========== CENTRE : Espace de travail ========== -->
+    <div id="vp">
+      <div id="sz">
+        <div id="paper">
+          <div id="art"></div>
+          <div id="ovl" class="ovl"><div id="sb"></div></div>
+          <div id="trim"></div>
+          <div id="safe"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== SIDEBAR DROITE : Analyse / Document / Propriétés ========== -->
+    <aside class="right">
+      <details open>
+        <summary>🔍 Analyse d'affiche</summary>
+        <div class="toolbar">
+          <button id="ia" title="Importer une image de référence">1. Importer</button>
+          <button id="oc" title="Détecter les textes (OCR)">2. Détecter</button>
+        </div>
+        <label>Langues<select id="lg">
+          <option value="fra+eng">Français + Anglais</option>
+          <option value="fra">Français</option>
+          <option value="eng">Anglais</option>
+          <option value="deu">Allemand</option>
+          <option value="spa">Espagnol</option>
+        </select></label>
+        <small id="st">Importez une affiche pour commencer.</small>
+
+        <div style="margin:8px 0"><strong>Palette détectée :</strong></div>
+        <div id="pal" class="g"></div>
+
+        <div id="zl" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:6px;margin:8px 0;background:#161a22"></div>
+        <button id="rc" hidden>3. Reconstruire les zones cochées</button>
+      </details>
+
+      <details>
+        <summary>📄 Document &amp; impression</summary>
+        <label>Format<select id="fmt">
+          <option value="794x1123">A4 (96 dpi)</option>
+          <option value="1123x1587">A3</option>
+          <option value="559x794">A5</option>
+          <option value="1080x1080">Carré 1080</option>
+          <option value="1080x1920">Story 1080×1920</option>
+        </select></label>
+        <label>Largeur px<input type="number" data-d="w"></label>
+        <label>Hauteur px<input type="number" data-d="h"></label>
+        <label>Fond perdu mm<input type="number" data-d="bleed" min="0" max="20"></label>
+        <label>Fond<input type="color" data-d="bg"></label>
+        <label>Dégradé vers<input type="color" data-d="bg2"></label>
+        <label>Angle<input type="range" data-d="ang" max="360"></label>
+        <label>Dégradé actif<input type="checkbox" data-d="grad"></label>
+        <label>Profil<select data-d="prof">
+          <option value="srgb">sRVB écran</option>
+          <option value="fogra">CMJN FOGRA39 (approx.)</option>
+          <option value="swop">CMJN SWOP (approx.)</option>
+        </select></label>
+        <label>Traits de coupe<input type="checkbox" data-d="marks" checked></label>
+        <small>Repères rouge = coupe, vert = zone de sécurité 5 mm.</small>
+      </details>
+
+      <details open>
+        <summary>⚙ Propriétés du calque</summary>
+        <div id="pp"><small>Sélectionnez un calque.</small></div>
+      </details>
+    </aside>
+
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/State.js"></script>
+  <script src="js/History.js"></script>
+  <script src="js/Layer.js"></script>
+  <script src="js/Renderer.js"></script>
+  <script src="js/Export.js"></script>
+  <script src="js/OCR.js"></script>
+  <script src="js/UI.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
